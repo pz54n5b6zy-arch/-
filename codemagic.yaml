@@ -1,0 +1,39 @@
+workflows:
+  ios-unsigned:
+    name: Build Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Unzip and build unsigned IPA
+        script: |
+          for f in *.zip; do
+            [ -e "$f" ] || continue
+            echo "Unzipping $f"
+            unzip -q -o "$f"
+          done
+
+          PROJ_DIR=$(dirname "$(find . -name 'project.yml' | head -n 1)")
+          echo "PROJ_DIR=$PROJ_DIR"
+          cd "$PROJ_DIR"
+
+          brew install xcodegen
+          xcodegen generate
+
+          xcodebuild archive \
+            -project DynamicWall.xcodeproj \
+            -scheme DynamicWall \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "$CM_BUILD_DIR/DynamicWall.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+
+          mkdir -p "$CM_BUILD_DIR/Payload"
+          cp -R "$CM_BUILD_DIR/DynamicWall.xcarchive/Products/Applications/"*.app "$CM_BUILD_DIR/Payload/"
+          cd "$CM_BUILD_DIR"
+          zip -r DynamicWall-unsigned.ipa Payload/
+    artifacts:
+      - DynamicWall-unsigned.ipa
